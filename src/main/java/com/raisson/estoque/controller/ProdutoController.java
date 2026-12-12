@@ -1,62 +1,71 @@
 package com.raisson.estoque.controller;
 
-import com.raisson.estoque.dto.ApiResponse;
-import com.raisson.estoque.dto.ProdutoRequestDTO;
 import com.raisson.estoque.model.Produto;
-import com.raisson.estoque.service.ProdutoService;
-import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.raisson.estoque.repository.ProdutoRepository;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
+// Controller dos produtos: é aqui que ficam os endereços (endpoints) da API.
+// Ex.: GET http://localhost:8080/api/produtos lista todos os produtos.
 @RestController
 @RequestMapping("/api/produtos")
 public class ProdutoController {
 
-    private final ProdutoService produtoService;
+    private final ProdutoRepository produtoRepository;
 
-    @Autowired
-    public ProdutoController(ProdutoService produtoService) {
-        this.produtoService = produtoService;
+    public ProdutoController(ProdutoRepository produtoRepository) {
+        this.produtoRepository = produtoRepository;
     }
 
+    // Lista todos os produtos cadastrados
     @GetMapping
-    public ResponseEntity<ApiResponse<List<Produto>>> listarTodos() {
-        return ResponseEntity.ok(ApiResponse.sucesso("Produtos listados com sucesso", produtoService.listarTodos()));
+    public List<Produto> listarTodos() {
+        return produtoRepository.findAll();
     }
 
+    // Busca um produto pelo id
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<Produto>> buscarPorId(@PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.sucesso("Produto encontrado", produtoService.buscarPorId(id)));
+    public Produto buscarPorId(@PathVariable Long id) {
+        return produtoRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Produto nao encontrado"));
     }
 
+    // Lista os produtos que estão no estoque mínimo ou abaixo dele
     @GetMapping("/estoque-baixo")
-    public ResponseEntity<ApiResponse<List<Produto>>> listarComEstoqueBaixo() {
-        List<Produto> produtos = produtoService.listarComEstoqueBaixo();
-        String mensagem = produtos.isEmpty()
-                ? "Nenhum produto abaixo do estoque minimo"
-                : produtos.size() + " produto(s) com estoque no minimo ou abaixo dele";
-        return ResponseEntity.ok(ApiResponse.sucesso(mensagem, produtos));
+    public List<Produto> listarComEstoqueBaixo() {
+        return produtoRepository.findProdutosComEstoqueBaixo();
     }
 
+    // Cadastra um produto novo
     @PostMapping
-    public ResponseEntity<ApiResponse<Produto>> cadastrar(@Valid @RequestBody ProdutoRequestDTO dto) {
-        Produto produto = produtoService.cadastrar(dto);
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.sucesso("Produto cadastrado com sucesso", produto));
+    @ResponseStatus(HttpStatus.CREATED)
+    public Produto cadastrar(@RequestBody Produto produto) {
+        if (produtoRepository.existsByCodigo(produto.getCodigo())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ja existe um produto com esse codigo");
+        }
+        return produtoRepository.save(produto);
     }
 
+    // Atualiza os dados de um produto (a quantidade só muda pelas movimentações)
     @PutMapping("/{id}")
-    public ResponseEntity<ApiResponse<Produto>> atualizar(@PathVariable Long id, @Valid @RequestBody ProdutoRequestDTO dto) {
-        return ResponseEntity.ok(ApiResponse.sucesso("Produto atualizado com sucesso", produtoService.atualizar(id, dto)));
+    public Produto atualizar(@PathVariable Long id, @RequestBody Produto dadosNovos) {
+        Produto produto = buscarPorId(id);
+
+        produto.setNome(dadosNovos.getNome());
+        produto.setDescricao(dadosNovos.getDescricao());
+        produto.setCategoria(dadosNovos.getCategoria());
+        produto.setEstoqueMinimo(dadosNovos.getEstoqueMinimo());
+        produto.setPrecoUnitario(dadosNovos.getPrecoUnitario());
+
+        return produtoRepository.save(produto);
     }
 
+    // Exclui um produto
     @DeleteMapping("/{id}")
-    public ResponseEntity<ApiResponse<Void>> remover(@PathVariable Long id) {
-        produtoService.remover(id);
-        return ResponseEntity.ok(ApiResponse.sucesso("Produto removido com sucesso", null));
+    public void remover(@PathVariable Long id) {
+        produtoRepository.delete(buscarPorId(id));
     }
 }

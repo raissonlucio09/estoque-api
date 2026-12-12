@@ -1,55 +1,57 @@
 # Estoque API
 
-API para cadastro de produtos e controle de entradas e saídas do estoque.
+API simples de **controle de estoque** feita em **Java com Spring Boot**, com banco de dados **MySQL**.
+
+Autor: **Raisson Lúcio da Silva**
+
+O sistema cadastra produtos e controla as **entradas e saídas** do estoque. Quando registra uma movimentação, a quantidade do produto é atualizada automaticamente — e ele não deixa sair mais do que tem em estoque.
 
 ## Tecnologias
 
-- Java 17
-- Spring Boot
-- Spring Data JPA
-- MySQL
-- Maven
+- **Java 17**
+- **Spring Boot** — cria a API REST
+- **Spring Data JPA** — conversa com o banco de dados
+- **MySQL** — banco `estoque_db`
+- **Maven** — gerencia as dependências do projeto
+
+## Estrutura do projeto
+
+```
+src/main/java/com/raisson/estoque
+├── EstoqueApplication.java   # Classe principal, é ela que liga o sistema
+├── controller/               # Endereços da API (produtos e movimentações)
+├── model/                    # Classes Produto e Movimentacao (tabelas do banco)
+└── repository/               # Acesso ao banco de dados
+```
 
 ## Como rodar
 
-1. Crie o banco executando o arquivo `database/schema.sql` no MySQL.
-2. Configure o acesso ao banco no IntelliJ, em **Run > Edit Configurations > Environment variables**:
-
-```text
-DB_USERNAME=root;DB_PASSWORD=sua_senha_do_mysql
-```
-
-3. Confira se o arquivo `src/main/resources/application.properties` está assim:
-
-```properties
-spring.datasource.username=${DB_USERNAME:root}
-spring.datasource.password=${DB_PASSWORD:}
-```
-
-4. Rode a classe `EstoqueApplication` pelo IntelliJ ou execute:
+1. Ligue o **MySQL** (pelo XAMPP ou pelo MySQL Workbench) e execute o arquivo `database/schema.sql` pra criar o banco `estoque_db` com alguns produtos de exemplo.
+2. Configure o usuário e a senha do seu MySQL nas variáveis de ambiente `DB_USERNAME` e `DB_PASSWORD` (no IntelliJ: **Run > Edit Configurations > Environment variables**). Se não configurar, ele usa o usuário `root` sem senha.
+3. Rode a classe `EstoqueApplication` pelo IntelliJ/VS Code, ou pelo terminal:
 
 ```bash
 mvn spring-boot:run
 ```
 
-A aplicação inicia na porta `8080`.
+A API sobe em `http://localhost:8080`.
 
 ## Endpoints
 
-```text
-GET    /api/produtos
-GET    /api/produtos/{id}
-GET    /api/produtos/estoque-baixo
-POST   /api/produtos
-PUT    /api/produtos/{id}
-DELETE /api/produtos/{id}
+```
+GET    /api/produtos                  Lista todos os produtos
+GET    /api/produtos/{id}             Busca um produto pelo id
+GET    /api/produtos/estoque-baixo    Produtos no estoque mínimo ou abaixo
+POST   /api/produtos                  Cadastra um produto
+PUT    /api/produtos/{id}             Atualiza um produto
+DELETE /api/produtos/{id}             Exclui um produto
 
-POST   /api/movimentacoes
-GET    /api/movimentacoes
-GET    /api/movimentacoes/produto/{id}
+POST   /api/movimentacoes             Registra entrada ou saída
+GET    /api/movimentacoes             Lista as movimentações
+GET    /api/movimentacoes/produto/{id}  Histórico de um produto
 ```
 
-## Exemplo de movimentação
+## Exemplo: registrar uma saída
 
 ```json
 {
@@ -60,18 +62,4 @@ GET    /api/movimentacoes/produto/{id}
 }
 ```
 
-O saldo do produto é atualizado automaticamente. O sistema também impede uma saída maior que a quantidade disponível e mostra os produtos que estão no estoque mínimo.
-
-## Estrutura
-
-```text
-src/main/java/com/raisson/estoque
-├── controller
-├── service
-├── repository
-├── model
-├── dto
-└── exception
-```
-
-Projeto desenvolvido para estudo de Spring Boot e criação de API REST.
+Isso tira 2 unidades do produto 2 e salva a movimentação no histórico, com o saldo de antes e o de depois.
